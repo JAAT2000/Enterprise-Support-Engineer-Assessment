@@ -11,12 +11,18 @@ import (
 	"os"
 	"time"
 
+	"strings"
+
 	_ "github.com/go-sql-driver/mysql"
+	"github.com/joho/godotenv"
+	"github.com/robfig/cron/v3"
 )
 
 var db *sql.DB
 
 func main() {
+
+	_ = godotenv.Load()
 	dbUser := os.Getenv("DB_USER")
 	if dbUser == "" {
 		dbUser = "root"
@@ -46,6 +52,9 @@ func main() {
 		log.Fatal("DB ping failed:", err)
 	}
 
+	//call reset function
+	startCronJobs()
+
 	rand.Seed(time.Now().UnixNano())
 
 	http.HandleFunc("/api/export", authMiddleware(handleDataExport))
@@ -61,6 +70,45 @@ func main() {
 
 	log.Println("Server running on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
+}
+
+func startCronJobs() {
+	expr := os.Getenv("API_RATE_LIMIT_RESET_CRON")
+	if expr == "" {
+		expr = "0 0 * * *"
+	}
+	expr = strings.TrimSpace(strings.Trim(expr, `"'`))
+
+	log.Println("Rate-limit reset cron expression:", expr)
+
+	c := cron.New(cron.WithLocation(time.UTC))
+	_, err := c.AddFunc(expr, func() {
+		log.Println("Reset job running...")
+		res, err := db.Exec(`
+            UPDATE api_keys
+            SET calls_made = 0
+            WHERE is_valid = 1
+        `)
+		if err != nil {
+			log.Println("Rate reset failed:", err)
+			return
+		}
+		n, _ := res.RowsAffected()
+		log.Printf("Rate reset done. Rows affected: %d\n", n)
+	})
+	if err != nil {
+		log.Fatalf("Failed to schedule reset job: %v", err)
+	}
+	c.Start()
+}
+
+func resetRateLimits(dbx *sql.DB) error {
+	_, err := dbx.Exec(`
+		UPDATE api_keys
+		SET calls_made = 0
+		WHERE is_valid = 1
+	`)
+	return err
 }
 
 func authMiddleware(next http.HandlerFunc) http.HandlerFunc {
@@ -90,14 +138,6 @@ func authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		if !isValid {
 			http.Error(w, "API key disabled", http.StatusForbidden)
 			return
-		}
-
-		now := time.Now().UTC()
-		if now.Hour() == 0 && now.Minute() == 0 && now.Second() < 5 {
-			_, err = db.Exec("UPDATE api_keys SET calls_made = 0")
-			if err != nil {
-				logError(r, "Rate reset failed: "+err.Error(), 0)
-			}
 		}
 
 		var callsMade, rateLimit int
@@ -134,7 +174,7 @@ func handleDataExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	delay := rand.Intn(1500)
+	delay := rand.Intn(250)
 	time.Sleep(time.Duration(delay) * time.Millisecond)
 
 	userID := r.Context().Value("userID").(int)
@@ -189,12 +229,17 @@ func handleDataImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAuditLogs(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	rows, err := db.Query(`SELECT * FROM audit_logs ORDER BY timestamp DESC`)
+	rows, err := db.Query(`
+  SELECT
+    id,
+    api_key,
+    endpoint,
+    response_code,
+    response_time_ms,
+    timestamp
+  FROM masked_audit_logs
+  ORDER BY timestamp DESC
+`)
 	if err != nil {
 		logError(r, "Audit log query failed: "+err.Error(), 0)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -214,14 +259,23 @@ func handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 	var logs []AuditLog
 	for rows.Next() {
 		var l AuditLog
-		if err := rows.Scan(&l.ID, &l.APIKey, &l.Endpoint, &l.ResponseCode, &l.ResponseTimeMs, &l.Timestamp, new(sql.NullString)); err != nil {
+		if err := rows.Scan(
+			&l.ID,
+			&l.APIKey,
+			&l.Endpoint,
+			&l.ResponseCode,
+			&l.ResponseTimeMs,
+			&l.Timestamp,
+		); err != nil {
 			logError(r, "Log scan failed: "+err.Error(), 0)
 			continue
 		}
 		logs = append(logs, l)
 	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(logs)
+
 }
 
 func handleServices(w http.ResponseWriter, r *http.Request) {

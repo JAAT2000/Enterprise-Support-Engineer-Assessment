@@ -1,0 +1,57 @@
+{
+  "started_at": "2025-08-09T17:44:58.260Z",
+  "finished_at": "2025-08-09T17:44:58.344Z",
+  "base_url": "http://localhost:8080",
+  "latency_budget_ms": 500,
+  "timeout_ms": 3000,
+  "results": [
+    {
+      "name": "export",
+      "url": "http://localhost:8080/api/export",
+      "status": 0,
+      "latency_ms": 76,
+      "passed": false,
+      "checks": {
+        "status_200": false,
+        "latency_lt_500ms": true,
+        "no_error": false
+      },
+      "error": "fetch failed",
+      "timestamp": "2025-08-09T17:44:58.339Z"
+    },
+    {
+      "name": "audit",
+      "url": "http://localhost:8080/api/audit",
+      "status": 0,
+      "latency_ms": 2,
+      "passed": false,
+      "checks": {
+        "status_200": false,
+        "latency_lt_500ms": true,
+        "no_error": false
+      },
+      "error": "fetch failed",
+      "timestamp": "2025-08-09T17:44:58.341Z"
+    },
+    {
+      "name": "health",
+      "url": "http://localhost:8080/health",
+      "status": 0,
+      "latency_ms": 2,
+      "passed": false,
+      "checks": {
+        "status_200": false,
+        "latency_lt_500ms": true,
+        "no_error": false
+      },
+      "error": "fetch failed",
+      "timestamp": "2025-08-09T17:44:58.344Z"
+    }
+  ],
+  "summary": {
+    "total": 3,
+    "passed": 0,
+    "failed": 3,
+    "all_healthy": false
+  }
+}

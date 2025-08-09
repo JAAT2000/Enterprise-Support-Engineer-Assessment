@@ -1,70 +1,187 @@
 {
-  "info": {
-    "name": "Wikimedia API Assessment",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "item": [
-    {
-      "name": "Data Export",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "X-API-Key", "value": "key_ABC123" }],
-        "url": "http://localhost:8080/api/export"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('Status is 200 or 429', () => {",
-              "  pm.expect(pm.response.code).to.be.oneOf([200, 429]);",
-              "});"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get Audit Logs",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "X-API-Key", "value": "key_DEF456" }],
-        "url": "http://localhost:8080/api/audit"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('Returns audit data', () => {",
-              "  pm.response.to.have.status(200);",
-              "  pm.response.to.have.jsonBody();",
-              "});"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Load Test (Run Last)",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "X-API-Key", "value": "key_ABC123" }],
-        "url": "http://localhost:8080/api/export"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('Track response codes', () => {",
-              "  // Should see both 200 and 429 responses",
-              "  console.log('Response code:', pm.response.code);",
-              "});"
-            ]
-          }
-        }
-      ]
-    }
-  ]
+	"info": {
+		"_postman_id": "eeca4174-f69f-47f5-913f-19212f1659a3",
+		"name": "SQA Assignment",
+		"description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n• Group related requests\n• Test your API in real-world scenarios\n• Document and share your requests\n\nUpdate the name and overview whenever you’re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "47462978",
+		"_collection_link": "https://jaat2000-9295824.postman.co/workspace/Jose's-Workspace~800d0028-f833-45f8-809c-d18589b4f9fe/collection/47462978-eeca4174-f69f-47f5-913f-19212f1659a3?action=share&source=collection_link&creator=47462978"
+	},
+	"item": [
+		{
+			"name": "Rate Limit",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status is 200 or 429 (rate limit)', () => {",
+							"  pm.expect(pm.response.code).to.be.oneOf([200, 429]);",
+							"});",
+							"pm.test('Latency under 500ms when 200', () => {",
+							"  if (pm.response.code === 200) {",
+							"    pm.expect(pm.response.responseTime).to.be.below(500);",
+							"  }",
+							"});"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "x-api-key",
+						"value": "key_ABC123",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/export",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"export"
+					]
+				},
+				"description": "This is a GET request and it is used to \"get\" data from an endpoint. There is no request body for a GET request, but you can use query parameters to help specify the resource you want data on (e.g., in this request, we have `id=1`).\n\nA successful GET response will have a `200 OK` status, and should include some kind of response body - for example, HTML web content or JSON data."
+			},
+			"response": []
+		},
+		{
+			"name": "Masked API Keys",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status 200', () => pm.response.to.have.status(200));\r",
+							"\r",
+							"pm.test('Has JSON body', () => pm.response.to.have.jsonBody());\r",
+							"\r",
+							"pm.test('API keys are masked', () => {\r",
+							"  const data = pm.response.json();\r",
+							"  data.forEach(item => {\r",
+							"    pm.expect(item).to.have.property('api_key');\r",
+							"    pm.expect(item.api_key).to.match(/^[A-Za-z0-9_\\-]{6}\\.\\.\\.$/);\r",
+							"  });\r",
+							"});\r",
+							"\r",
+							"pm.test('No sensitive fields', () => {\r",
+							"  const data = pm.response.json();\r",
+							"  data.forEach(item => {\r",
+							"    pm.expect(item).to.have.all.keys(\r",
+							"      'id','api_key','endpoint','response_code','response_time_ms','timestamp'\r",
+							"    );\r",
+							"  });\r",
+							"});"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "x-api-key",
+						"value": "key_DEF456",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/audit",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"audit"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Health",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status 200', () => pm.response.to.have.status(200));\r",
+							"pm.test('Latency < 500ms', () => pm.expect(pm.response.responseTime).to.be.below(500));"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/health",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"health"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Load Test",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Track responses (expect a mix of 200 and 429 over many iterations)', () => {\r",
+							"  console.log('LoadTest code:', pm.response.code);\r",
+							"});"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "x-api-key",
+						"value": "key_ABC123",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/export",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"export"
+					]
+				}
+			},
+			"response": []
+		}
+	]
 }
